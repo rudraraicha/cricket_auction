@@ -1,0 +1,121 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Box Cricket Auction Registration</title>
+    <style>
+        body { font-family: system-ui, sans-serif; max-width: 500px; margin: 30px auto; padding: 20px; background: #f4f6f9; }
+        .card { background: white; padding: 25px; border-radius: 12px; box-shadow: 0 4px 15px rgba(0,0,0,0.1); }
+        .form-group { margin-bottom: 15px; }
+        label { display: block; margin-bottom: 5px; font-weight: bold; font-size: 14px; }
+        input, select, button { width: 100%; padding: 12px; box-sizing: border-box; border-radius: 6px; border: 1px solid #ccc; font-size: 15px; }
+        .qr-section { text-align: center; background: #eef2ff; padding: 15px; border-radius: 8px; margin: 20px 0; border: 1px dashed #6366f1; }
+        .qr-section img { max-width: 200px; height: auto; border-radius: 8px; }
+        .upi-btn { display: inline-block; text-decoration: none; background: #4f46e5; color: white; padding: 10px 15px; border-radius: 6px; font-weight: bold; margin-top: 10px; }
+        button[type="submit"] { background: #16a34a; color: white; border: none; font-weight: bold; cursor: pointer; }
+        button[type="submit"]:hover { background: #15803d; }
+    </style>
+</head>
+<body>
+
+<div class="card">
+    <h2>🏏 Player Registration</h2>
+    <p style="color: #666; font-size: 14px;">Fill details, scan the QR code to pay, and enter your UTR/Txn ID.</p>
+    
+    <form id="registrationForm">
+        <div class="form-group">
+            <label>Full Name</label>
+            <input type="text" id="name" placeholder="John Doe" required>
+        </div>
+        <div class="form-group">
+            <label>Phone Number (WhatsApp)</label>
+            <input type="tel" id="phone" placeholder="9876543210" required>
+        </div>
+        <div class="form-group">
+            <label>Primary Role</label>
+            <select id="role" required>
+                <option value="Batter">Batter</option>
+                <option value="Bowler">Bowler</option>
+                <option value="All-Rounder">All-Rounder</option>
+                <option value="Wicket-Keeper Batter">Wicket-Keeper Batter</option>
+            </select>
+        </div>
+
+        <!-- Dynamic QR Code Container -->
+        <div class="qr-section">
+            <h4 id="payText">Loading QR Code...</h4>
+            <div id="qrContainer"></div>
+            <br>
+            <a id="upiDeepLink" class="upi-btn" href="#">Pay via GPay / PhonePe / Paytm</a>
+        </div>
+
+        <div class="form-group">
+            <label>12-Digit UPI Transaction ID (UTR)</label>
+            <input type="text" id="utrNumber" placeholder="e.g. 4218XXXXXXXX" pattern="[0-9]{12}" title="Must be a 12 digit UTR number" required>
+            <small style="color: #666; font-size: 11px;">Found in your app's receipt after payment.</small>
+        </div>
+
+        <button type="submit" id="submitBtn">Submit Registration</button>
+    </form>
+</div>
+
+<script>
+    // 1. Fetch config (UPI ID and Fee) from the backend .env
+    fetch('/api/config')
+        .then(res => res.json())
+        .then(config => {
+            document.getElementById('payText').innerText = `Step 1: Scan & Pay ₹${config.fee}`;
+            
+            // Generate standard UPI Intent String
+            const upiUri = `upi://pay?pa=${encodeURIComponent(config.upiId)}&pn=${encodeURIComponent("Box Cricket Auction")}&am=${config.fee}&cu=INR`;
+            
+            // Generate QR code image
+            const qrUrl = `https://api.qrserver.com/v1/create-qr-code/?size=200x200&data=${encodeURIComponent(upiUri)}`;
+            document.getElementById('qrContainer').innerHTML = `<img src="${qrUrl}" alt="Scan to Pay">`;
+            document.getElementById('upiDeepLink').href = upiUri;
+        })
+        .catch(err => {
+            document.getElementById('payText').innerText = "Error loading QR Code. Please refresh.";
+        });
+
+    // 2. Form Submission Handler
+    document.getElementById('registrationForm').addEventListener('submit', async function(e) {
+        e.preventDefault();
+
+        const submitBtn = document.getElementById('submitBtn');
+        submitBtn.innerText = "Submitting...";
+        submitBtn.disabled = true;
+
+        const formData = {
+            name: document.getElementById('name').value,
+            phone: document.getElementById('phone').value,
+            role: document.getElementById('role').value,
+            utrNumber: document.getElementById('utrNumber').value.trim()
+        };
+
+        try {
+            const res = await fetch('/api/register', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify(formData)
+            });
+
+            const data = await res.json();
+            if (data.success) {
+                alert("✅ " + data.message);
+                document.getElementById('registrationForm').reset();
+            } else {
+                alert("❌ " + data.message);
+            }
+        } catch (err) {
+            alert("Error submitting form. Please try again.");
+        } finally {
+            submitBtn.innerText = "Submit Registration";
+            submitBtn.disabled = false;
+        }
+    });
+</script>
+
+</body>
+</html>

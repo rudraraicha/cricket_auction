@@ -1,0 +1,125 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Tournament Admin Dashboard</title>
+    <style>
+        body { font-family: system-ui, sans-serif; padding: 20px; background: #f8fafc; }
+        .controls { margin-bottom: 20px; display: flex; gap: 10px; }
+        input[type="password"] { padding: 8px; border: 1px solid #ccc; border-radius: 4px; }
+        button { padding: 8px 16px; cursor: pointer; border: none; border-radius: 4px; font-weight: bold; background: #3b82f6; color: white; }
+        button:hover { background: #2563eb; }
+        
+        table { width: 100%; border-collapse: collapse; background: white; box-shadow: 0 1px 3px rgba(0,0,0,0.1); }
+        th, td { padding: 12px; border: 1px solid #e2e8f0; text-align: left; }
+        th { background: #1e293b; color: white; }
+        
+        .VERIFIED { color: green; font-weight: bold; }
+        .PENDING { color: orange; font-weight: bold; }
+        .REJECTED { color: red; font-weight: bold; }
+        
+        .action-btn { padding: 6px 12px; font-size: 12px; margin-right: 5px; }
+        .btn-approve { background: #22c55e; }
+        .btn-reject { background: #ef4444; }
+    </style>
+</head>
+<body>
+
+    <h2>🏏 Admin Dashboard: Player Verifications</h2>
+    
+    <div class="controls">
+        <input type="password" id="adminPassword" placeholder="Enter Admin Password">
+        <button onclick="loadPlayers()">Login & Load Registrations</button>
+    </div>
+
+    <table>
+        <thead>
+            <tr>
+                <th>Name</th>
+                <th>Phone</th>
+                <th>Role</th>
+                <th>12-Digit UTR Number</th>
+                <th>Status</th>
+                <th>Actions</th>
+            </tr>
+        </thead>
+        <tbody id="playerTable">
+            <tr><td colspan="6" style="text-align: center; color: #666;">Enter password to load players.</td></tr>
+        </tbody>
+    </table>
+
+<script>
+    async function loadPlayers() {
+        const password = document.getElementById('adminPassword').value;
+        if (!password) return alert("Please enter the admin password.");
+
+        try {
+            const res = await fetch('/api/admin/players', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ password })
+            });
+            
+            const data = await res.json();
+            
+            if (!data.success) {
+                return alert("❌ " + data.message); // Typically "Unauthorized" for wrong password
+            }
+
+            const tbody = document.getElementById('playerTable');
+            tbody.innerHTML = '';
+            
+            if (data.players.length === 0) {
+                tbody.innerHTML = '<tr><td colspan="6" style="text-align: center;">No registrations yet.</td></tr>';
+                return;
+            }
+
+            data.players.forEach(p => {
+                tbody.innerHTML += `
+                    <tr>
+                        <td>${p.name}</td>
+                        <td>${p.phone}</td>
+                        <td>${p.role}</td>
+                        <td><code>${p.utrNumber}</code></td>
+                        <td class="${p.paymentStatus}">${p.paymentStatus}</td>
+                        <td>
+                            <button class="action-btn btn-approve" onclick="updateStatus('${p._id}', 'VERIFIED')">Approve</button>
+                            <button class="action-btn btn-reject" onclick="updateStatus('${p._id}', 'REJECTED')">Reject</button>
+                        </td>
+                    </tr>
+                `;
+            });
+        } catch (err) {
+            alert("Failed to connect to the server.");
+        }
+    }
+
+    async function updateStatus(playerId, status) {
+        // Confirmation dialog for safety
+        if (!confirm(`Are you sure you want to mark this payment as ${status}?`)) return;
+
+        const password = document.getElementById('adminPassword').value;
+        
+        try {
+            const res = await fetch('/api/admin/update-status', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ password, playerId, status })
+            });
+            
+            const data = await res.json();
+            
+            if (data.success) {
+                loadPlayers(); // Reload the table to show updated status
+            } else {
+                alert("❌ " + data.message);
+            }
+        } catch (err) {
+            alert("Error updating status.");
+        }
+    }
+</script>
+
+</body>
+</html>
